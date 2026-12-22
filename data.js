@@ -61,6 +61,15 @@
     const wrong = pickN(R, [...new Set(pool)].filter((x) => x !== ans), nOpt(lv) - 1);
     return shuffle(R, [ans, ...wrong]);
   }
+  // 数の選び肢：正解より小さい選び肢の数を同じ割合で決める（正解がいつも大きさの真ん中にならない。cands は [字, 大きさ, 必ず入れるなら true]）
+  function chooseBal(R, lv, ans, cands) {
+    const n = nOpt(lv) - 1, seen = new Set([ans[1]]), c = [];
+    for (const x of cands) if (!seen.has(x[1])) { seen.add(x[1]); c.push(x); }
+    const lo = c.filter((x) => x[1] < ans[1]), hi = c.filter((x) => x[1] > ans[1]), mlo = lo.filter((x) => x[2]), mhi = hi.filter((x) => x[2]);
+    const a = Math.max(mlo.length, n - hi.length), b = Math.min(n - mhi.length, lo.length), s = a + ri(R, 0, Math.max(0, b - a));
+    const take = (arr, must, k) => [...must, ...pickN(R, arr.filter((x) => !x[2]), k - must.length)];
+    return shuffle(R, [ans[0], ...take(lo, mlo, s).map((x) => x[0]), ...take(hi, mhi, n - s).map((x) => x[0])]);
+  }
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
   // 分数を「d分のn」にする（約分する）。1 のときは「全部」
   const fr = (n, d) => { const g = gcd(n, d); n /= g; d /= g; return d === 1 ? "全部" : `${d}分の${n}`; };
@@ -86,7 +95,7 @@
   K("kigen3", 0, "shonin", "shonin", "放棄は3か月以内", "相続が始まったと知った時から数えます。", "相続の放棄や承認は、相続の開始を知った時から3か月以内にします。",
     "相続人は、自分のために相続の開始があったことを知った時から3か月以内に、単純承認・限定承認・放棄のどれかをします（第915条第1項）。", ["m915"],
     (R, lv) => { const w = ri(R, 0, 3), si = ri(R, 0, 2), what = ["借金のほうが多いので、相続を放棄したい", "相続を放棄するか迷っている", "財産を調べてから放棄を決めたい"][si], ans = "知った時から3か月以内",
-        o = choose(R, lv, ans, ["知った時から1か月以内", "知った時から1年以内", "いつまででもよい", "知った時から10年以内"]);
+        o = chooseBal(R, lv, [ans, 90], [["知った時から2週間以内", 14], ["知った時から1か月以内", 30], ["知った時から6か月以内", 180], ["知った時から1年以内", 365], ["知った時から2年以内", 730], ["知った時から10年以内", 3650], ["いつまででもよい", 1e9]]);
       return { q: `${WHO[w]}は父が亡くなったと知った。${what}。いつまでにする？`, opts: o, ans, v: `${si}.${w}:${o.join(".")}`, a: {} }; });
   K("hokiDoko", 0, "shonin", "shonin", "放棄は家庭裁判所へ", "家族の話し合いだけでは放棄になりません。", "相続の放棄は、家庭裁判所に申述してします。",
     "相続の放棄をしようとする人は、その旨を家庭裁判所に申述しなければなりません（第938条）。", ["m938"],
@@ -139,7 +148,7 @@
   K("gakuKo", 1, "wari", "wari", "財産を相続分で分ける", "まず割合、それから金額。", "配偶者と子のとき、子全体で2分の1を人数で分けて、財産にかけます。",
     "子と配偶者が相続人のとき、子の相続分は2分の1で、子が何人かいるときは等しく分けます（第900条第1号・第4号）。この割合を財産の額にかけます。", ["m900"],
     (R, lv) => { const w = ri(R, 0, 3), n = ri(R, 1, 3), E = [1200, 2400, 3600, 4800, 6000][ri(R, 0, 4)], man = (x) => `${x}万円`, ans = man(E / (2 * n)),
-        o = choose(R, lv, ans, [man(E / n), man(E / (n + 1)), man(E / (4 * n)), man(E / 2), man(E / (2 * n) + 100)]);
+        o = chooseBal(R, lv, [ans, E / (2 * n)], [E / n, E / (n + 1), E / (4 * n), E / (8 * n), E / 2, 3 * E / (4 * n), E / (2 * n) + 100, E / (2 * n) - 100].map((x) => [man(x), x]));
       return { q: `${WHO[w]}が亡くなった。財産は${E}万円（借金なし・遺言なし）。相続人は妻と子${n}人。法定相続分どおりなら子1人分は？`, opts: o, ans, v: `${E}.${n}.${w}:${o.join(".")}`, a: { E, n } }; });
   K("jihitsu", 1, "yuigon", "yuigon", "自筆証書遺言の形", "財産の一覧（目録）だけは手書きでなくてよい。", "自筆証書遺言は全文・日付・氏名を自分で書き、印を押します。財産目録は手書きでなくてもよいです。",
     "自筆証書遺言は、全文・日付・氏名を自書し、印を押します。財産目録は自書しなくてよく、その毎ページに署名し印を押します（第968条第1項・第2項）。", ["m968"],
