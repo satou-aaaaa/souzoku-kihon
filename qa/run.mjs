@@ -107,6 +107,19 @@ function resolve(P) {
   }
   check("今日の5問（やさしい2・ふつう2・むずかしい1、種類は重ねない）と上級（むずかしい3・今日のむずかしいと別）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
   check("2か月のうちに全部の種類が出る・前の日と同じ組の日が少ない", cover.size === G.KINDS.length && sameAsPrev < 20, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
+  { // 2026-12-22 数の選び肢で、正解が大きさの真ん中ばかりだった（放棄の期限は3択100%・子1人分は4択81%）→ 正解より小さい選び肢の数を同じ割合にした
+    const days = (o) => { const m = String(o).match(/(\d+)(週間|か月|年)/); return m ? +m[1] * { 週間: 7, か月: 30, 年: 365 }[m[2]] : /いつまで/.test(o) ? 1e9 : parseFloat(String(o).match(/\d+/)); }, bad = [];
+    for (const k of ["kigen3", "gakuKo"]) {
+      let n = 0, mid = 0, lo = 0, hi = 0, w = 0;
+      for (let i = 0; i < 400; i++) {
+        const P = G.make(`${k}|bal${i}`), v = P.opts.map(days), a = days(P.ans);
+        if (v.some(Number.isNaN) || new Set(v).size !== v.length) { bad.push(`${k} 数でない・同じ数がある`); break; }
+        const r = [...v].sort((x, y) => x - y).indexOf(a); w = v.length; n++; if (r === 0) lo++; else if (r === v.length - 1) hi++; else mid++;
+      }
+      if (mid / n - (w - 2) / w > 0.2 || lo / n < 0.1 || hi / n < 0.1) bad.push(`${k} ${w}択 真ん中${mid}/${n}・いちばん小さい${lo}・いちばん大きい${hi}`);
+    }
+    check("数の選び肢（放棄の期限・子1人分の金額）で、正解が大きさの真ん中ばかりにならない（でたらめ＋20ポイント以下・いちばん小さい・大きいも出る）", bad.length === 0, bad.join("；"));
+  }
   const P0 = G.make(G.dailyTags("2026-11-17")[0]);
   check("第1回（2026-11-17）の1問目が作ったときのまま（並べ替え・削除で過去の日の問題を変えない）", `${P0.kind}:${P0.v}` === PIN, `${P0.kind}:${P0.v}`);
 }
